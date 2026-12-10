@@ -12,6 +12,8 @@ import sys
 import threading
 import webbrowser
 
+from connector_status import register_status_route, show_status
+
 ROOT = Path(__file__).resolve().parents[1]
 HOST, PORT = "127.0.0.1", 7860
 URL = f"http://{HOST}:{PORT}/"
@@ -107,6 +109,9 @@ def serve() -> int:
     from flask import jsonify, request
     from werkzeug.serving import make_server
     from gurumoji import app as core
+    from gurumoji.services.transcription_readiness import transcription_readiness
+
+    register_status_route(core.app, probe, core.get_machine_profile, transcription_readiness)
 
     @core.app.get(HEALTH_PATH)
     def connector_health():
@@ -147,7 +152,7 @@ def gui() -> None:
     manager = Connector()
     root = tk.Tk()
     root.title("Gurumoji Connector")
-    root.minsize(440, 220)
+    root.minsize(560, 220)
     frame = ttk.Frame(root, padding=20)
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text="Gurumoji Connector", font=("TkDefaultFont", 16, "bold")).pack(anchor="w")
@@ -189,7 +194,8 @@ def gui() -> None:
     start_button = ttk.Button(buttons, text="起動", command=start)
     stop_button = ttk.Button(buttons, text="停止", command=stop)
     open_button = ttk.Button(buttons, text="グルモジを開く", command=open_ui)
-    for button in (start_button, stop_button, open_button):
+    status_button = ttk.Button(buttons, text="GPU・モデル", command=lambda: show_status(root, manager, HOST, PORT))
+    for button in (start_button, stop_button, open_button, status_button):
         button.pack(side="left", padx=(0, 8))
     ttk.Label(frame, text="このアプリは外部Web接続・利用統計の送信を行いません。", wraplength=410).pack(anchor="w", pady=(16, 0))
 
@@ -205,6 +211,7 @@ def gui() -> None:
         start_button.configure(state="disabled" if running or closing else "normal")
         stop_button.configure(state="normal" if running and not manager.stopping else "disabled")
         open_button.configure(state="normal" if ready and not closing else "disabled")
+        status_button.configure(state="normal" if ready and not closing else "disabled")
         if closing and not running:
             root.destroy()
 
